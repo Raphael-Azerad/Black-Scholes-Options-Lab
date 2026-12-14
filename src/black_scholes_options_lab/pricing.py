@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import exp, log, sqrt
+from math import exp, isfinite, log, sqrt
 from typing import Literal
 
 from scipy.stats import norm
@@ -27,12 +27,21 @@ class OptionSummary:
     break_even: float
 
 
-def _validate_inputs(
+def validate_inputs(
     spot: float,
     strike: float,
     time_to_expiry: float,
     volatility: float,
+    risk_free_rate: float,
+    dividend_yield: float,
 ) -> None:
+    if not all(
+        map(
+            isfinite,
+            (spot, strike, time_to_expiry, volatility, risk_free_rate, dividend_yield),
+        )
+    ):
+        raise InvalidOptionInputError("Pricing inputs must be finite.")
     if spot <= 0:
         raise InvalidOptionInputError("Spot price must be positive.")
     if strike <= 0:
@@ -53,7 +62,9 @@ def d1_d2(
 ) -> tuple[float, float]:
     """Return Black-Scholes-Merton d1 and d2."""
 
-    _validate_inputs(spot, strike, time_to_expiry, volatility)
+    validate_inputs(
+        spot, strike, time_to_expiry, volatility, risk_free_rate, dividend_yield
+    )
     if time_to_expiry == 0 or volatility == 0:
         raise InvalidOptionInputError("d1 and d2 require positive time and volatility.")
 
@@ -77,7 +88,9 @@ def black_scholes_price(
 ) -> float:
     """Price a European call or put with the Black-Scholes-Merton model."""
 
-    _validate_inputs(spot, strike, time_to_expiry, volatility)
+    validate_inputs(
+        spot, strike, time_to_expiry, volatility, risk_free_rate, dividend_yield
+    )
     if option_type not in {"call", "put"}:
         raise InvalidOptionInputError("option_type must be 'call' or 'put'.")
 
@@ -159,7 +172,7 @@ def option_summary(
         put_price=put_price,
         selected_price=selected_price,
         intrinsic_value=intrinsic,
-        time_value=max(selected_price - intrinsic, 0.0),
+        time_value=selected_price - intrinsic,
         moneyness=spot / strike,
         moneyness_label=classify_moneyness(spot, strike, option_type),
         break_even=break_even,

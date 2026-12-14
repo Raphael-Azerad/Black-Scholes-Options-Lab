@@ -306,10 +306,14 @@ with tab_by_label["Pricing Engine"]:
         metric_row(
             [
                 ("Intrinsic value", money(summary.intrinsic_value), None),
-                ("Time value", money(summary.time_value), None),
+                ("Price minus intrinsic", money(summary.time_value), None),
                 ("Moneyness", f"{summary.moneyness:.3f}", summary.moneyness_label),
             ]
         )
+        if summary.time_value < 0:
+            st.caption(
+                "European exercise is deferred. Carry can put fair value below immediate exercise value."
+            )
     with right:
         st.subheader("Current assumptions")
         assumptions = pd.DataFrame(
@@ -339,15 +343,20 @@ with tab_by_label["Pricing Engine"]:
         st.dataframe(assumptions, hide_index=True, use_container_width=True)
 
 with tab_by_label["Greeks Dashboard"]:
-    metric_row(
-        [
-            ("Delta", f"{greeks.delta:.4f}", "per $1 stock move"),
-            ("Gamma", f"{greeks.gamma:.4f}", "delta curvature"),
-            ("Theta", f"{greeks.theta_per_day:.4f}", "per day"),
-            ("Vega", f"{greeks.vega_per_percent:.4f}", "per 1 vol point"),
-            ("Rho", f"{greeks.rho_per_percent:.4f}", "per 1 rate point"),
-        ]
-    )
+    if np.isnan(greeks.delta):
+        st.warning(
+            "At the exercise kink the Greek panel is unavailable. Move away from the strike or use positive time and volatility."
+        )
+    else:
+        metric_row(
+            [
+                ("Delta", f"{greeks.delta:.4f}", "per $1 stock move"),
+                ("Gamma", f"{greeks.gamma:.4f}", "delta curvature"),
+                ("Theta", f"{greeks.theta_per_day:.4f}", "per day"),
+                ("Vega", f"{greeks.vega_per_percent:.4f}", "per 1 vol point"),
+                ("Rho", f"{greeks.rho_per_percent:.4f}", "per 1 rate point"),
+            ]
+        )
     st.write("")
     greek_notes = pd.DataFrame(
         [

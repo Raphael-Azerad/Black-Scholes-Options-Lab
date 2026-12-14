@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import exp, sqrt
+from math import exp, isclose, sqrt
 
 from scipy.stats import norm
 
 from black_scholes_options_lab.exceptions import InvalidOptionInputError
-from black_scholes_options_lab.pricing import OptionType, d1_d2
+from black_scholes_options_lab.pricing import OptionType, d1_d2, validate_inputs
 
 
 @dataclass(frozen=True)
@@ -51,8 +51,24 @@ def calculate_greeks(
 
     if option_type not in {"call", "put"}:
         raise InvalidOptionInputError("option_type must be 'call' or 'put'.")
-    if time_to_expiry <= 0 or volatility <= 0:
-        return Greeks(delta=0.0, gamma=0.0, theta=0.0, vega=0.0, rho=0.0)
+    validate_inputs(
+        spot, strike, time_to_expiry, volatility, risk_free_rate, dividend_yield
+    )
+    if time_to_expiry == 0 or volatility == 0:
+        # Differentiate the deterministic payoff away from its exercise kink.
+        prepaid = spot * exp(-dividend_yield * time_to_expiry)
+        bond = strike * exp(-risk_free_rate * time_to_expiry)
+        if isclose(prepaid, bond, rel_tol=1e-14):
+            return Greeks(*(float("nan"),) * 5)
+        sign = 1 if option_type == "call" else -1
+        active = sign if sign * (prepaid - bond) > 0 else 0
+        return Greeks(
+            delta=active * prepaid / spot,
+            gamma=0.0,
+            theta=active * (dividend_yield * prepaid - risk_free_rate * bond),
+            vega=0.0,
+            rho=active * time_to_expiry * bond,
+        )
 
     d1, d2 = d1_d2(
         spot, strike, time_to_expiry, risk_free_rate, volatility, dividend_yield

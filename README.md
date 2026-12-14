@@ -197,3 +197,18 @@ No secrets are required for the default Yahoo Finance data path.
 ## License
 
 MIT License. See [LICENSE](LICENSE).
+
+## Boundary conventions
+
+Price minus immediate intrinsic is signed for European contracts. At zero volatility or expiry the model differentiates the discounted deterministic payoff away from its kink. Theta at expiry is the calendar-time limit from before expiry. The Greek panel is marked unavailable at the kink. Tests independently bump spot, time, rate and volatility for dividend-paying calls and puts.
+
+## Offline verification
+
+From the repository root in a fresh Python 3.12 environment, install the tested direct versions and run the suite. Installation requires network access. The dashboard test uses synthetic inputs or bundled examples and checks Streamlit rendering without live quotes.
+
+```bash
+python -m pip install -c constraints-tested.txt -e ".[dev]"
+python -m pytest -q
+```
+
+The constraints file pins direct dependencies only. It is not a full environment lock.

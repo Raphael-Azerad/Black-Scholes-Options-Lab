@@ -117,3 +117,17 @@ def test_invalid_pricing_inputs_raise(spot, strike, time_to_expiry, volatility):
 def test_invalid_option_type_raises():
     with pytest.raises(InvalidOptionInputError):
         black_scholes_price(100, 100, 1, 0.05, 0.20, "straddle")
+
+
+def test_european_put_can_trade_below_immediate_exercise():
+    result = option_summary(50, 100, 1, 0.05, 0.1, "put")
+    assert result.time_value < 0
+    assert result.selected_price == pytest.approx(
+        result.intrinsic_value + result.time_value
+    )
+
+
+@pytest.mark.parametrize("rate", [float("nan"), float("inf")])
+def test_invalid_rate(rate):
+    with pytest.raises(InvalidOptionInputError):
+        black_scholes_price(100, 100, 1, rate, 0.2, "call")
